@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"recruitment-erp-api/internal/modules/masterdata/department"
 
 	"recruitment-erp-api/internal/database"
+	"recruitment-erp-api/internal/modules/auth"
 )
 
 type HealthOutput struct {
@@ -61,8 +63,21 @@ func main() {
 
 	router := gin.New()
 	router.Use(gin.Recovery())
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		slog.Error("JWT_SECRET is required")
+		os.Exit(1)
+	}
+	jwtExpireHours, _ := strconv.Atoi(os.Getenv("JWT_EXPIRE_HOURS"))
 
 	config := huma.DefaultConfig("Recruitment ERP API", "1.0.0")
+	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearer": {
+			Type:         "http",
+			Scheme:       "bearer",
+			BearerFormat: "JWT",
+		},
+	}
 	api := humagin.New(router, config)
 
 	huma.Get(api, "/health", func(ctx context.Context, _ *struct{}) (*HealthOutput, error) {
@@ -76,8 +91,18 @@ func main() {
 		return resp, nil
 	})
 	q := query.Use(db)
+	tokenMgr := auth.NewTokenManager(jwtSecret, jwtExpireHours)
+	authSvc := auth.NewService(q, tokenMgr)
+
+	authAPI := huma.NewGroup(api, "/api/v1/auth")
+	auth.RegisterPublicRoutes(authAPI, authSvc)
 
 	adminAPI := huma.NewGroup(api, "/api/v1/admin")
+	adminAPI.UseMiddleware(auth.RequiredAuth(api, tokenMgr))
+	adminAPI.UseSimpleModifier(func(op *huma.Operation) {
+		op.Security = []map[string][]string{{"bearer": {}}}
+	})
+	auth.RegisterProtectedRoutes(adminAPI, authSvc)
 	deptSvc := department.NewService(q)
 	department.RegisterRoutes(adminAPI, deptSvc)
 
