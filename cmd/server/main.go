@@ -53,22 +53,27 @@ func main() {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	db, err := database.NewPostgres(context.Background(), dsn, isDev)
-	if err != nil {
-		slog.Error("Failed to Connect Database", "Errors", err)
-		os.Exit(1)
-	}
-	sqlDB, _ := db.DB()
-	defer sqlDB.Close()
-
-	router := gin.New()
-	router.Use(gin.Recovery())
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
 		slog.Error("JWT_SECRET is required")
 		os.Exit(1)
 	}
 	jwtExpireHours, _ := strconv.Atoi(os.Getenv("JWT_EXPIRE_HOURS"))
+
+	db, err := database.NewPostgres(context.Background(), dsn, isDev)
+	if err != nil {
+		slog.Error("Failed to Connect Database", "Errors", err)
+		os.Exit(1)
+	}
+	sqlDB, _ := db.DB()
+	defer func() {
+		if err := sqlDB.Close(); err != nil {
+			slog.Error("failed to close database", "error", err)
+		}
+	}()
+
+	router := gin.New()
+	router.Use(gin.Recovery())
 
 	config := huma.DefaultConfig("Recruitment ERP API", "1.0.0")
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
