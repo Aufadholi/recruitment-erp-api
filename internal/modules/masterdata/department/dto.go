@@ -2,6 +2,7 @@ package department
 
 import (
 	"recruitment-erp-api/internal/gen/model"
+	"recruitment-erp-api/internal/shared"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,10 +25,8 @@ type PaginationMeta struct {
 }
 
 type ListInput struct {
-	Page   int    `query:"page" default:"1" minimum:"1" doc:"Nomor halaman"`
-	Limit  int    `query:"limit" default:"10" minimum:"1" maximum:"100" doc:"Jumlah data per halaman"`
-	Search string `query:"search" maxLength:"100" doc:"Cari berdasarkan kode atau nama departemen"`
-	Status string `query:"status" enum:"all,active,inactive" default:"all" doc:"Filter status aktif"`
+	shared.ListQuery
+	Category string `query:"category" doc:"Filter by skill category"` // tambahan khusus modul jika perlu
 }
 
 type ListOutput struct {
