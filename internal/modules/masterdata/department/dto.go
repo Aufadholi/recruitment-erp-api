@@ -17,24 +17,24 @@ type DepartmentItem struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-type PaginationMeta struct {
-	Page       int   `json:"page" example:"1"`
-	Limit      int   `json:"limit" example:"10"`
-	TotalItems int64 `json:"total_items" example:"100"`
-	TotalPages int   `json:"total_pages" example:"10"`
-}
+// type PaginationMeta struct {
+// 	Page       int   `json:"page" example:"1"`
+// 	Limit      int   `json:"limit" example:"10"`
+// 	TotalItems int64 `json:"total_items" example:"100"`
+// 	TotalPages int   `json:"total_pages" example:"10"`
+// }
 
 type ListInput struct {
 	shared.ListQuery
 	Category string `query:"category" doc:"Filter by skill category"` // tambahan khusus modul jika perlu
 }
 
-type ListOutput struct {
-	Body struct {
-		Data []DepartmentItem `json:"data"`
-		Meta PaginationMeta   `json:"meta"`
-	}
-}
+// type ListOutput struct {
+// 	Body struct {
+// 		Data []DepartmentItem `json:"data"`
+// 		Meta PaginationMeta   `json:"meta"`
+// 	}
+// }
 
 // --- Get by ID ---
 
@@ -56,7 +56,7 @@ type CreateInput struct {
 }
 
 type UpdateInput struct {
-	ID   uuid.UUID `path:"id" doc:"UUID Departemen"`
+	shared.IDPathInput
 	Body struct {
 		Code     *string `json:"code,omitempty" minLength:"2" maxLength:"30" doc:"Kode unik departemen" example:"ENG"`
 		Name     *string `json:"name,omitempty" minLength:"2" maxLength:"120" doc:"Nama departemen" example:"Engineering"`

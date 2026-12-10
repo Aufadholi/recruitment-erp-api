@@ -12,6 +12,7 @@ import (
 
 	"recruitment-erp-api/internal/gen/model"
 	"recruitment-erp-api/internal/gen/query"
+	"recruitment-erp-api/internal/shared"
 )
 
 var (
@@ -28,7 +29,7 @@ func NewService(q *query.Query) *Service {
 	return &Service{q: q}
 }
 
-func (s *Service) List(ctx context.Context, in *ListInput) ([]DepartmentItem, PaginationMeta, error) {
+func (s *Service) List(ctx context.Context, in *ListInput) ([]DepartmentItem, shared.PaginationMeta, error) {
 	d := s.q.Department
 	do := d.WithContext(ctx)
 
@@ -48,7 +49,7 @@ func (s *Service) List(ctx context.Context, in *ListInput) ([]DepartmentItem, Pa
 	offset := (in.Page - 1) * in.Limit
 	rows, total, err := do.Order(d.CreatedAt.Desc()).FindByPage(offset, in.Limit)
 	if err != nil {
-		return nil, PaginationMeta{}, err
+		return nil, shared.PaginationMeta{}, err
 	}
 
 	items := make([]DepartmentItem, 0, len(rows))
@@ -57,12 +58,7 @@ func (s *Service) List(ctx context.Context, in *ListInput) ([]DepartmentItem, Pa
 	}
 
 	totalPages := int(math.Ceil(float64(total) / float64(in.Limit)))
-	meta := PaginationMeta{
-		Page:       in.Page,
-		Limit:      in.Limit,
-		TotalItems: total,
-		TotalPages: totalPages,
-	}
+	meta := shared.PaginationMeta{Page: in.Page, Limit: in.Limit, TotalItems: total, TotalPages: int64(totalPages)}
 
 	return items, meta, nil
 }
