@@ -25,6 +25,7 @@ import (
 	"recruitment-erp-api/internal/modules/masterdata/joblevel"
 	"recruitment-erp-api/internal/modules/masterdata/joblocation"
 	"recruitment-erp-api/internal/modules/masterdata/skill"
+	"recruitment-erp-api/internal/modules/recruitment/jobposting"
 )
 
 type HealthOutput struct {
@@ -121,6 +122,10 @@ func run() error {
 	authAPI := huma.NewGroup(api, "/api/v1/auth")
 	auth.RegisterPublicRoutes(authAPI, authSvc)
 
+	jobpostingSvc := jobposting.NewService(q)
+	publicAPI := huma.NewGroup(api, "/api/v1/public")
+	jobposting.RegisterPublicRoutes(publicAPI, jobpostingSvc)
+
 	adminAPI := huma.NewGroup(api, "/api/v1/admin")
 	adminAPI.UseMiddleware(auth.RequiredAuth(api, tokenMgr))
 	adminAPI.UseSimpleModifier(func(op *huma.Operation) {
@@ -143,6 +148,9 @@ func run() error {
 
 	skillSvc := skill.NewService(q)
 	skill.RegisterRoutes(adminAPI, skillSvc)
+
+	jobPostingSvc := jobposting.NewService(q)
+	jobposting.RegisterAdminRoutes(adminAPI, jobPostingSvc)
 
 	srv := &http.Server{
 		Addr:              ":" + port,

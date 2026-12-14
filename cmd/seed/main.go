@@ -68,6 +68,9 @@ func main() {
 		{"job_locations:write", "master_data"},
 		{"skills:read", "master_data"},
 		{"skills:write", "master_data"},
+		{"job_postings:read", "recruitment"},
+		{"job_postings:write", "recruitment"},
+		{"job_postings:publish", "recruitment"},
 	}
 
 	p := q.Permission

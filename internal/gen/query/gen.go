@@ -16,16 +16,18 @@ import (
 )
 
 var (
-	Q              = new(Query)
-	Department     *department
-	EmploymentType *employmentType
-	JobLevel       *jobLevel
-	JobLocation    *jobLocation
-	Permission     *permission
-	Role           *role
-	RolePermission *rolePermission
-	Skill          *skill
-	User           *user
+	Q               = new(Query)
+	Department      *department
+	EmploymentType  *employmentType
+	JobLevel        *jobLevel
+	JobLocation     *jobLocation
+	JobPosting      *jobPosting
+	JobPostingSkill *jobPostingSkill
+	Permission      *permission
+	Role            *role
+	RolePermission  *rolePermission
+	Skill           *skill
+	User            *user
 )
 
 func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
@@ -34,6 +36,8 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	EmploymentType = &Q.EmploymentType
 	JobLevel = &Q.JobLevel
 	JobLocation = &Q.JobLocation
+	JobPosting = &Q.JobPosting
+	JobPostingSkill = &Q.JobPostingSkill
 	Permission = &Q.Permission
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
@@ -43,31 +47,35 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 
 func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 	return &Query{
-		db:             db,
-		Department:     newDepartment(db, opts...),
-		EmploymentType: newEmploymentType(db, opts...),
-		JobLevel:       newJobLevel(db, opts...),
-		JobLocation:    newJobLocation(db, opts...),
-		Permission:     newPermission(db, opts...),
-		Role:           newRole(db, opts...),
-		RolePermission: newRolePermission(db, opts...),
-		Skill:          newSkill(db, opts...),
-		User:           newUser(db, opts...),
+		db:              db,
+		Department:      newDepartment(db, opts...),
+		EmploymentType:  newEmploymentType(db, opts...),
+		JobLevel:        newJobLevel(db, opts...),
+		JobLocation:     newJobLocation(db, opts...),
+		JobPosting:      newJobPosting(db, opts...),
+		JobPostingSkill: newJobPostingSkill(db, opts...),
+		Permission:      newPermission(db, opts...),
+		Role:            newRole(db, opts...),
+		RolePermission:  newRolePermission(db, opts...),
+		Skill:           newSkill(db, opts...),
+		User:            newUser(db, opts...),
 	}
 }
 
 type Query struct {
 	db *gorm.DB
 
-	Department     department
-	EmploymentType employmentType
-	JobLevel       jobLevel
-	JobLocation    jobLocation
-	Permission     permission
-	Role           role
-	RolePermission rolePermission
-	Skill          skill
-	User           user
+	Department      department
+	EmploymentType  employmentType
+	JobLevel        jobLevel
+	JobLocation     jobLocation
+	JobPosting      jobPosting
+	JobPostingSkill jobPostingSkill
+	Permission      permission
+	Role            role
+	RolePermission  rolePermission
+	Skill           skill
+	User            user
 }
 
 func (q *Query) Available() bool { return q.db != nil }
@@ -76,16 +84,18 @@ func (q *Query) UnderlyingDB() *gorm.DB { return q.db }
 
 func (q *Query) clone(db *gorm.DB) *Query {
 	return &Query{
-		db:             db,
-		Department:     q.Department.clone(db),
-		EmploymentType: q.EmploymentType.clone(db),
-		JobLevel:       q.JobLevel.clone(db),
-		JobLocation:    q.JobLocation.clone(db),
-		Permission:     q.Permission.clone(db),
-		Role:           q.Role.clone(db),
-		RolePermission: q.RolePermission.clone(db),
-		Skill:          q.Skill.clone(db),
-		User:           q.User.clone(db),
+		db:              db,
+		Department:      q.Department.clone(db),
+		EmploymentType:  q.EmploymentType.clone(db),
+		JobLevel:        q.JobLevel.clone(db),
+		JobLocation:     q.JobLocation.clone(db),
+		JobPosting:      q.JobPosting.clone(db),
+		JobPostingSkill: q.JobPostingSkill.clone(db),
+		Permission:      q.Permission.clone(db),
+		Role:            q.Role.clone(db),
+		RolePermission:  q.RolePermission.clone(db),
+		Skill:           q.Skill.clone(db),
+		User:            q.User.clone(db),
 	}
 }
 
@@ -99,42 +109,48 @@ func (q *Query) WriteDB() *Query {
 
 func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 	return &Query{
-		db:             db,
-		Department:     q.Department.replaceDB(db),
-		EmploymentType: q.EmploymentType.replaceDB(db),
-		JobLevel:       q.JobLevel.replaceDB(db),
-		JobLocation:    q.JobLocation.replaceDB(db),
-		Permission:     q.Permission.replaceDB(db),
-		Role:           q.Role.replaceDB(db),
-		RolePermission: q.RolePermission.replaceDB(db),
-		Skill:          q.Skill.replaceDB(db),
-		User:           q.User.replaceDB(db),
+		db:              db,
+		Department:      q.Department.replaceDB(db),
+		EmploymentType:  q.EmploymentType.replaceDB(db),
+		JobLevel:        q.JobLevel.replaceDB(db),
+		JobLocation:     q.JobLocation.replaceDB(db),
+		JobPosting:      q.JobPosting.replaceDB(db),
+		JobPostingSkill: q.JobPostingSkill.replaceDB(db),
+		Permission:      q.Permission.replaceDB(db),
+		Role:            q.Role.replaceDB(db),
+		RolePermission:  q.RolePermission.replaceDB(db),
+		Skill:           q.Skill.replaceDB(db),
+		User:            q.User.replaceDB(db),
 	}
 }
 
 type queryCtx struct {
-	Department     IDepartmentDo
-	EmploymentType IEmploymentTypeDo
-	JobLevel       IJobLevelDo
-	JobLocation    IJobLocationDo
-	Permission     IPermissionDo
-	Role           IRoleDo
-	RolePermission IRolePermissionDo
-	Skill          ISkillDo
-	User           IUserDo
+	Department      IDepartmentDo
+	EmploymentType  IEmploymentTypeDo
+	JobLevel        IJobLevelDo
+	JobLocation     IJobLocationDo
+	JobPosting      IJobPostingDo
+	JobPostingSkill IJobPostingSkillDo
+	Permission      IPermissionDo
+	Role            IRoleDo
+	RolePermission  IRolePermissionDo
+	Skill           ISkillDo
+	User            IUserDo
 }
 
 func (q *Query) WithContext(ctx context.Context) *queryCtx {
 	return &queryCtx{
-		Department:     q.Department.WithContext(ctx),
-		EmploymentType: q.EmploymentType.WithContext(ctx),
-		JobLevel:       q.JobLevel.WithContext(ctx),
-		JobLocation:    q.JobLocation.WithContext(ctx),
-		Permission:     q.Permission.WithContext(ctx),
-		Role:           q.Role.WithContext(ctx),
-		RolePermission: q.RolePermission.WithContext(ctx),
-		Skill:          q.Skill.WithContext(ctx),
-		User:           q.User.WithContext(ctx),
+		Department:      q.Department.WithContext(ctx),
+		EmploymentType:  q.EmploymentType.WithContext(ctx),
+		JobLevel:        q.JobLevel.WithContext(ctx),
+		JobLocation:     q.JobLocation.WithContext(ctx),
+		JobPosting:      q.JobPosting.WithContext(ctx),
+		JobPostingSkill: q.JobPostingSkill.WithContext(ctx),
+		Permission:      q.Permission.WithContext(ctx),
+		Role:            q.Role.WithContext(ctx),
+		RolePermission:  q.RolePermission.WithContext(ctx),
+		Skill:           q.Skill.WithContext(ctx),
+		User:            q.User.WithContext(ctx),
 	}
 }
 

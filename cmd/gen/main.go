@@ -56,6 +56,8 @@ func main() {
 		"job_levels",
 		"employment_types",
 		"skills",
+		"job_postings",
+		"job_posting_skills",
 	}
 
 	models := make([]any, 0, len(tables))
