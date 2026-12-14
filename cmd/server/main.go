@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humagin"
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
 
@@ -93,6 +95,19 @@ func run() error {
 
 	router := gin.New()
 	router.Use(gin.Recovery())
+
+	corsOrigins := []string{"http://localhost:3000"}
+	if rawOrigins := os.Getenv("CORS_ORIGINS"); rawOrigins != "" {
+		corsOrigins = strings.Split(rawOrigins, "")
+	}
+	router.Use(cors.New(cors.Config{
+		AllowOrigins:     corsOrigins,
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
+		ExposeHeaders:    []string{"Content-Length"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}))
 
 	config := huma.DefaultConfig("Recruitment ERP API", "1.0.0")
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
