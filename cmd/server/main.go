@@ -26,6 +26,7 @@ import (
 	"recruitment-erp-api/internal/modules/masterdata/employmenttype"
 	"recruitment-erp-api/internal/modules/masterdata/joblevel"
 	"recruitment-erp-api/internal/modules/masterdata/joblocation"
+	"recruitment-erp-api/internal/modules/masterdata/region"
 	"recruitment-erp-api/internal/modules/masterdata/skill"
 	"recruitment-erp-api/internal/modules/recruitment/jobposting"
 )
@@ -166,6 +167,9 @@ func run() error {
 
 	jobPostingSvc := jobposting.NewService(q)
 	jobposting.RegisterAdminRoutes(adminAPI, jobPostingSvc)
+
+	regionSvc := region.NewService()
+	region.NewHandler(regionSvc).RegisterRoutes(api)
 
 	srv := &http.Server{
 		Addr:              ":" + port,
