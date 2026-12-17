@@ -28,7 +28,9 @@ import (
 	"recruitment-erp-api/internal/modules/masterdata/joblocation"
 	"recruitment-erp-api/internal/modules/masterdata/region"
 	"recruitment-erp-api/internal/modules/masterdata/skill"
+	"recruitment-erp-api/internal/modules/recruitment/applicant"
 	"recruitment-erp-api/internal/modules/recruitment/jobposting"
+	"recruitment-erp-api/internal/storage"
 )
 
 type HealthOutput struct {
@@ -97,9 +99,15 @@ func run() error {
 	router := gin.New()
 	router.Use(gin.Recovery())
 
-	corsOrigins := []string{"http://localhost:3000"}
+	corsOrigins := []string{"http://localhost:3000", "http://localhost:3001"}
 	if rawOrigins := os.Getenv("CORS_ORIGINS"); rawOrigins != "" {
-		corsOrigins = strings.Split(rawOrigins, "")
+		parts := strings.Split(rawOrigins, ",")
+		corsOrigins = make([]string, 0, len(parts))
+		for _, p := range parts {
+			if trimmed := strings.TrimSpace(p); trimmed != "" {
+				corsOrigins = append(corsOrigins, trimmed)
+			}
+		}
 	}
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     corsOrigins,
@@ -147,6 +155,23 @@ func run() error {
 	adminAPI.UseSimpleModifier(func(op *huma.Operation) {
 		op.Security = []map[string][]string{{"bearer": {}}}
 	})
+
+	fileStore, err := storage.NewLocalStorage(os.Getenv("STORAGE_LOCAL_DIR"))
+	if err != nil {
+		return fmt.Errorf("init local storage: %w", err)
+	}
+
+	applicantSvc := applicant.NewService(q, tokenMgr, fileStore)
+
+	portalAuthAPI := huma.NewGroup(api, "/api/v1/portal/auth")
+	applicant.RegisterPublicRoutes(portalAuthAPI, publicAPI, applicantSvc)
+
+	portalAPI := huma.NewGroup(api, "/api/v1/portal")
+	portalAPI.UseMiddleware(auth.RequiredApplicantAuth(api, tokenMgr))
+	portalAPI.UseSimpleModifier(func(op *huma.Operation) {
+		op.Security = []map[string][]string{{"bearer": {}}}
+	})
+	applicant.RegisterProtectedRoutes(portalAPI, applicantSvc)
 
 	auth.RegisterProtectedRoutes(adminAPI, authSvc)
 

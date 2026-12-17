@@ -15,9 +15,17 @@ type contextKey string
 
 const claimsContextKey contextKey = "auth_claims"
 
+type ActorType string
+
+const (
+	ActorAdmin     ActorType = "admin"
+	ActorApplicant ActorType = "applicant"
+)
+
 var ErrInvalidToken = errors.New("invalid token")
 
 type Claims struct {
+	ActorType   ActorType `json:"actor"`
 	UserID      uuid.UUID `json:"uid"`
 	RoleCode    string    `json:"role"`
 	Permissions []string  `json:"perms"`
@@ -25,6 +33,9 @@ type Claims struct {
 }
 
 func (c *Claims) HasPermission(perms string) bool {
+	if c.ActorType != ActorAdmin {
+		return false
+	}
 	if c.RoleCode == "SUPER_ADMIN" {
 		return true
 	}
@@ -47,15 +58,24 @@ func NewTokenManager(secret string, expireHours int) *TokenManager {
 }
 
 func (tm *TokenManager) Generate(userID uuid.UUID, roleCode string, perms []string) (string, time.Time, error) {
+	return tm.generateWithActor(ActorAdmin, userID, roleCode, perms)
+}
+
+func (tm *TokenManager) GenerateApplicant(applicantID uuid.UUID) (string, time.Time, error) {
+	return tm.generateWithActor(ActorApplicant, applicantID, "APPLICANT", nil)
+}
+
+func (tm *TokenManager) generateWithActor(actor ActorType, subjectID uuid.UUID, roleCode string, perms []string) (string, time.Time, error) {
 	now := time.Now()
 	expiresAt := now.Add(tm.expireDuration)
 
 	claims := Claims{
-		UserID:      userID,
+		ActorType:   actor,
+		UserID:      subjectID,
 		RoleCode:    roleCode,
 		Permissions: perms,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Subject:   userID.String(),
+			Subject:   subjectID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 		},
@@ -93,4 +113,12 @@ func (tm *TokenManager) Parse(tokenStr string) (*Claims, error) {
 func ClaimsFromContext(ctx context.Context) (*Claims, bool) {
 	claims, ok := ctx.Value(claimsContextKey).(*Claims)
 	return claims, ok
+}
+
+func ApplicantIDFromContext(ctx context.Context) (uuid.UUID, bool) {
+	claims, ok := ClaimsFromContext(ctx)
+	if !ok || claims.ActorType != ActorApplicant || claims.UserID == uuid.Nil {
+		return uuid.Nil, false
+	}
+	return claims.UserID, true
 }

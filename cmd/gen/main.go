@@ -58,6 +58,13 @@ func main() {
 		"skills",
 		"job_postings",
 		"job_posting_skills",
+		"applicants",
+		"applicant_files",
+		"applicant_family_members",
+		"applicant_experiences",
+		"applicant_educations",
+		"applications",
+		"application_status_logs",
 	}
 
 	models := make([]any, 0, len(tables))

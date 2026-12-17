@@ -7,8 +7,8 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
-func RequiredAuth(api huma.API, tm *TokenManager) func(ctx huma.Context, next func(huma.Context)) {
-	return func(ctx huma.Context, next func(ctx huma.Context)) {
+func requireActor(api huma.API, tm *TokenManager, expected ActorType) func(ctx huma.Context, next func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
 		authHeader := ctx.Header("Authorization")
 		rawToken, found := strings.CutPrefix(authHeader, "Bearer ")
 		if !found || strings.TrimSpace(rawToken) == "" {
@@ -22,9 +22,22 @@ func RequiredAuth(api huma.API, tm *TokenManager) func(ctx huma.Context, next fu
 			return
 		}
 
+		if claims.ActorType != expected {
+			_ = huma.WriteErr(api, ctx, http.StatusForbidden, "forbidden: invalid actor scope")
+			return
+		}
+
 		ctx = huma.WithValue(ctx, claimsContextKey, claims)
 		next(ctx)
 	}
+}
+
+func RequiredAuth(api huma.API, tm *TokenManager) func(ctx huma.Context, next func(huma.Context)) {
+	return requireActor(api, tm, ActorAdmin)
+}
+
+func RequiredApplicantAuth(api huma.API, tm *TokenManager) func(ctx huma.Context, next func(huma.Context)) {
+	return requireActor(api, tm, ActorApplicant)
 }
 
 func RequiredPermission(api huma.API, perm string) func(ctx huma.Context, next func(huma.Context)) {

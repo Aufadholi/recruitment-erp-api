@@ -606,7 +606,7 @@ func (s *Service) hydrateAdminItems(ctx context.Context, rows []*model.JobPostin
 	}
 
 	jps := s.q.JobPostingSkill
-	pivots, err := jps.WithContext(ctx).Where(jps.JobPostingID.In(toValuers(postingIDs)...)).Find()
+	pivots, err := jps.WithContext(ctx).Where(jps.JobPostingID.In(shared.ToUUIDValuers(postingIDs)...)).Find()
 	if err != nil {
 		return nil, err
 	}
@@ -753,7 +753,7 @@ func (s *Service) ensureSkillsActive(ctx context.Context, skills []JobSkillInput
 	}
 
 	sk := s.q.Skill
-	count, err := sk.WithContext(ctx).Where(sk.ID.In(toValuers(ids)...), sk.IsActive.Is(true)).Count()
+	count, err := sk.WithContext(ctx).Where(sk.ID.In(shared.ToUUIDValuers(ids)...), sk.IsActive.Is(true)).Count()
 	if err != nil {
 		return err
 	}
@@ -817,12 +817,4 @@ func mapKeys(m map[uuid.UUID]struct{}) []driver.Valuer {
 		keys = append(keys, k)
 	}
 	return keys
-}
-
-func toValuers(ids []uuid.UUID) []driver.Valuer {
-	vals := make([]driver.Valuer, 0, len(ids))
-	for _, id := range ids {
-		vals = append(vals, id)
-	}
-	return vals
 }

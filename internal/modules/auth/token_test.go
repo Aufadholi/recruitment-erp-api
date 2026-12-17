@@ -85,20 +85,26 @@ func TestClaims_HasPermission(t *testing.T) {
 	}{
 		{
 			name:       "super admin selalu diizinkan",
-			claims:     Claims{RoleCode: "SUPER_ADMIN"},
+			claims:     Claims{ActorType: ActorAdmin, RoleCode: "SUPER_ADMIN"},
 			permission: "apapun:write",
 			want:       true,
 		},
 		{
 			name:       "role biasa punya izin yang sesuai",
-			claims:     Claims{RoleCode: "HR_STAFF", Permissions: []string{"departments:read"}},
+			claims:     Claims{ActorType: ActorAdmin, RoleCode: "HR_STAFF", Permissions: []string{"departments:read"}},
 			permission: "departments:read",
 			want:       true,
 		},
 		{
 			name:       "role biasa tidak punya izin",
-			claims:     Claims{RoleCode: "HR_STAFF", Permissions: []string{"departments:read"}},
+			claims:     Claims{ActorType: ActorAdmin, RoleCode: "HR_STAFF", Permissions: []string{"departments:read"}},
 			permission: "departments:write",
+			want:       false,
+		},
+		{
+			name:       "pelamar tidak punya permission admin",
+			claims:     Claims{ActorType: ActorApplicant, RoleCode: "APPLICANT", Permissions: []string{"departments:read"}},
+			permission: "departments:read",
 			want:       false,
 		},
 	}
