@@ -71,6 +71,8 @@ func main() {
 		{"job_postings:read", "recruitment"},
 		{"job_postings:write", "recruitment"},
 		{"job_postings:publish", "recruitment"},
+		{"applications:read", "View job applications and applicant snapshots"},
+		{"applications:write", "Update application status and notes"},
 	}
 
 	p := q.Permission

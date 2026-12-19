@@ -29,6 +29,7 @@ import (
 	"recruitment-erp-api/internal/modules/masterdata/region"
 	"recruitment-erp-api/internal/modules/masterdata/skill"
 	"recruitment-erp-api/internal/modules/recruitment/applicant"
+	"recruitment-erp-api/internal/modules/recruitment/application"
 	"recruitment-erp-api/internal/modules/recruitment/jobposting"
 	"recruitment-erp-api/internal/storage"
 )
@@ -195,6 +196,10 @@ func run() error {
 
 	regionSvc := region.NewService()
 	region.NewHandler(regionSvc).RegisterRoutes(api)
+
+	applicationSvc := application.NewService(q, applicantSvc, fileStore)
+	application.RegisterPortalRoutes(portalAPI, applicationSvc)
+	application.RegisterAdminRoutes(adminAPI, applicationSvc)
 
 	srv := &http.Server{
 		Addr:              ":" + port,
