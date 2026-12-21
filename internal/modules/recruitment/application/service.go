@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"path/filepath"
 	"strings"
 	"time"
@@ -157,7 +156,7 @@ func (s *Service) Submit(ctx context.Context, applicantID, jobPostingID uuid.UUI
 	return s.GetPortalDetail(ctx, applicantID, createdID)
 }
 
-func (s *Service) ListPortal(ctx context.Context, applicantID uuid.UUID, in *PortalListInput) ([]PortalApplicationItem, PaginationMeta, error) {
+func (s *Service) ListPortal(ctx context.Context, applicantID uuid.UUID, in *PortalListInput) ([]PortalApplicationItem, shared.PaginationMeta, error) {
 	page, limit := normalizePagination(in.Page, in.Limit, 10)
 	offset := (page - 1) * limit
 
@@ -169,17 +168,17 @@ func (s *Service) ListPortal(ctx context.Context, applicantID uuid.UUID, in *Por
 
 	total, err := baseQ.Count()
 	if err != nil {
-		return nil, PaginationMeta{}, fmt.Errorf("count portal applications: %w", err)
+		return nil, shared.PaginationMeta{}, fmt.Errorf("count portal applications: %w", err)
 	}
 
 	rows, err := baseQ.Order(app.SubmittedAt.Desc()).Limit(limit).Offset(offset).Find()
 	if err != nil {
-		return nil, PaginationMeta{}, fmt.Errorf("list portal applications: %w", err)
+		return nil, shared.PaginationMeta{}, fmt.Errorf("list portal applications: %w", err)
 	}
 
 	jobMap, err := s.hydrateJobs(ctx, rows)
 	if err != nil {
-		return nil, PaginationMeta{}, err
+		return nil, shared.PaginationMeta{}, err
 	}
 
 	items := make([]PortalApplicationItem, 0, len(rows))
@@ -195,7 +194,7 @@ func (s *Service) ListPortal(ctx context.Context, applicantID uuid.UUID, in *Por
 		})
 	}
 
-	return items, buildMeta(page, limit, total), nil
+	return items, shared.NewPaginationMeta(page, limit, total), nil
 }
 
 func (s *Service) GetPortalDetail(ctx context.Context, applicantID, applicationID uuid.UUID) (PortalApplicationDetail, error) {
@@ -301,7 +300,7 @@ func (s *Service) Withdraw(ctx context.Context, applicantID, applicationID uuid.
 
 // --- Admin ERP ---
 
-func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApplicationItem, PaginationMeta, error) {
+func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApplicationItem, shared.PaginationMeta, error) {
 	page, limit := normalizePagination(in.Page, in.Limit, 10)
 	offset := (page - 1) * limit
 
@@ -311,7 +310,7 @@ func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApp
 	if trimmedJobID := strings.TrimSpace(in.JobPostingID); trimmedJobID != "" {
 		jobID, err := uuid.Parse(trimmedJobID)
 		if err != nil {
-			return nil, PaginationMeta{}, fmt.Errorf("%w: job_posting_id bukan UUID valid", ErrInvalidFilter)
+			return nil, shared.PaginationMeta{}, fmt.Errorf("%w: job_posting_id bukan UUID valid", ErrInvalidFilter)
 		}
 		baseQ = baseQ.Where(app.JobPostingID.Eq(jobID))
 	}
@@ -332,7 +331,7 @@ func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApp
 			Or(ap.Code.Like(codePattern)).
 			Find()
 		if err != nil {
-			return nil, PaginationMeta{}, fmt.Errorf("search applicants: %w", err)
+			return nil, shared.PaginationMeta{}, fmt.Errorf("search applicants: %w", err)
 		}
 
 		applicantIDs := make([]uuid.UUID, 0, len(matchedApplicants))
@@ -343,7 +342,6 @@ func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApp
 		if len(applicantIDs) > 0 {
 			searchCond := app.WithContext(ctx).Where(app.Code.Like(codePattern)).Or(app.ApplicantID.In(shared.ToUUIDValuers(applicantIDs)...))
 			baseQ = baseQ.Where(searchCond)
-			// baseQ = baseQ.Where(app.Code.Like(codePattern)).Or(app.ApplicantID.In(shared.ToUUIDValuers(applicantIDs)...))
 		} else {
 			baseQ = baseQ.Where(app.Code.Like(codePattern))
 		}
@@ -351,21 +349,21 @@ func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApp
 
 	total, err := baseQ.Count()
 	if err != nil {
-		return nil, PaginationMeta{}, fmt.Errorf("count admin applications: %w", err)
+		return nil, shared.PaginationMeta{}, fmt.Errorf("count admin applications: %w", err)
 	}
 
 	rows, err := baseQ.Order(app.SubmittedAt.Desc()).Limit(limit).Offset(offset).Find()
 	if err != nil {
-		return nil, PaginationMeta{}, fmt.Errorf("list admin applications: %w", err)
+		return nil, shared.PaginationMeta{}, fmt.Errorf("list admin applications: %w", err)
 	}
 
 	jobMap, err := s.hydrateJobs(ctx, rows)
 	if err != nil {
-		return nil, PaginationMeta{}, err
+		return nil, shared.PaginationMeta{}, err
 	}
 	applicantMap, err := s.hydrateApplicants(ctx, rows)
 	if err != nil {
-		return nil, PaginationMeta{}, err
+		return nil, shared.PaginationMeta{}, err
 	}
 
 	items := make([]AdminApplicationItem, 0, len(rows))
@@ -382,7 +380,7 @@ func (s *Service) ListAdmin(ctx context.Context, in *AdminListInput) ([]AdminApp
 		})
 	}
 
-	return items, buildMeta(page, limit, total), nil
+	return items, shared.NewPaginationMeta(page, limit, total), nil
 }
 
 func (s *Service) GetAdminDetail(ctx context.Context, applicationID uuid.UUID) (AdminApplicationDetail, error) {
@@ -696,19 +694,6 @@ func normalizePagination(page, limit, defaultLimit int) (int, int) {
 		limit = defaultLimit
 	}
 	return page, limit
-}
-
-func buildMeta(page, limit int, total int64) PaginationMeta {
-	totalPages := 0
-	if total > 0 {
-		totalPages = int(math.Ceil(float64(total) / float64(limit)))
-	}
-	return PaginationMeta{
-		Page:       page,
-		Limit:      limit,
-		TotalItems: total,
-		TotalPages: totalPages,
-	}
 }
 
 func trimPtr(s *string) *string {

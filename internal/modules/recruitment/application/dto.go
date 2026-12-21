@@ -6,16 +6,10 @@ import (
 	"github.com/google/uuid"
 
 	"recruitment-erp-api/internal/modules/recruitment/applicant"
+	"recruitment-erp-api/internal/shared"
 )
 
 // --- Shared DTO ---
-
-type PaginationMeta struct {
-	Page       int   `json:"page"`
-	Limit      int   `json:"limit"`
-	TotalItems int64 `json:"total_items"`
-	TotalPages int   `json:"total_pages"`
-}
 
 type JobRef struct {
 	ID       uuid.UUID `json:"id"`
@@ -101,7 +95,7 @@ type PortalApplicationDetail struct {
 type PortalApplicationListOutput struct {
 	Body struct {
 		Data []PortalApplicationItem `json:"data"`
-		Meta PaginationMeta          `json:"meta"`
+		Meta shared.PaginationMeta   `json:"meta"`
 	}
 }
 
@@ -161,7 +155,7 @@ type AdminApplicationDetail struct {
 type AdminApplicationListOutput struct {
 	Body struct {
 		Data []AdminApplicationItem `json:"data"`
-		Meta PaginationMeta         `json:"meta"`
+		Meta shared.PaginationMeta  `json:"meta"`
 	}
 }
 

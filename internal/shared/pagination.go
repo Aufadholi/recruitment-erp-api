@@ -5,7 +5,7 @@ import (
 )
 
 type IDPathInput struct {
-	ID uuid.UUID `param:"id" validate:"required,uuid"`
+	ID uuid.UUID `path:"id" doc:"Resource UUID"`
 }
 
 type ListQuery struct {

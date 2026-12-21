@@ -1,10 +1,10 @@
 package jobposting
 
 const (
-	StatusDraft     = "Draft"
-	StatusPublished = "Published"
-	StatusClosed    = "Closed"
-	StatusArchived  = "Archived"
+	StatusDraft     = "DRAFT"
+	StatusPublished = "PUBLISHED"
+	StatusClosed    = "CLOSED"
+	StatusArchived  = "ARCHIVED"
 )
 
 var allowedTransitions = map[string][]string{
