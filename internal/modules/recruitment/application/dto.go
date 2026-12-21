@@ -132,7 +132,7 @@ type AdminApplicationItem struct {
 	Job         JobRef         `json:"job"`
 	Applicant   ApplicantBrief `json:"applicant"`
 	Status      string         `json:"status"`
-	StatusLast  *string        `json:"status_last,omitempty"`
+	StatusLast  *string        `json:"status_last"`
 	SubmittedAt time.Time      `json:"submitted_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 }
@@ -143,11 +143,11 @@ type AdminApplicationDetail struct {
 	Job             JobRef                     `json:"job"`
 	Applicant       ApplicantBrief             `json:"applicant"`
 	Status          string                     `json:"status"`
-	StatusLast      *string                    `json:"status_last,omitempty"`
+	StatusLast      *string                    `json:"status_last"`
 	SubmittedAt     time.Time                  `json:"submitted_at"`
 	UpdatedAt       time.Time                  `json:"updated_at"`
-	CV              *ApplicationFileRef        `json:"cv,omitempty"`
-	Photo           *ApplicationFileRef        `json:"photo,omitempty"`
+	CV              *ApplicationFileRef        `json:"cv"`
+	Photo           *ApplicationFileRef        `json:"photo"`
 	ProfileSnapshot applicant.ApplicantProfile `json:"profile_snapshot"`
 	StatusLogs      []StatusLogItem            `json:"status_logs"`
 }
