@@ -47,13 +47,13 @@ type TokenManager struct {
 	expireDuration time.Duration
 }
 
-func NewTokenManager(secret string, expireHours int) *TokenManager {
-	if expireHours <= 0 {
-		expireHours = 24
+func NewTokenManager(secret string, accessTTL time.Duration) *TokenManager {
+	if accessTTL <= 0 {
+		accessTTL = 15 * time.Minute
 	}
 	return &TokenManager{
 		secret:         []byte(secret),
-		expireDuration: time.Duration(expireHours) * time.Hour,
+		expireDuration: accessTTL,
 	}
 }
 

@@ -70,10 +70,21 @@ func run() error {
 		return errors.New("JWT_SECRET is required")
 	}
 
-	jwtExpireHours := 24
-	if raw := os.Getenv("JWT_EXPIRE_HOURS"); raw != "" {
+	accessExpireMinutes := 15
+	if raw := os.Getenv("JWT_ACCESS_EXPIRE_MINUTES"); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
-			jwtExpireHours = parsed
+			accessExpireMinutes = parsed
+		}
+	}
+
+	refreshExpireHours := 24
+	if raw := os.Getenv("JWT_REFRESH_EXPIRE_HOURS"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			refreshExpireHours = parsed
+		}
+	} else if raw := os.Getenv("JWT_EXPIRE_HOURS"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
+			refreshExpireHours = parsed
 		}
 	}
 
@@ -81,6 +92,21 @@ func run() error {
 	if !isDev {
 		gin.SetMode(gin.ReleaseMode)
 	}
+
+	cookieSecure := !isDev
+	if raw := strings.TrimSpace(os.Getenv("COOKIE_SECURE")); raw != "" {
+		if parsed, err := strconv.ParseBool(raw); err == nil {
+			cookieSecure = parsed
+		}
+	}
+	cookieSameSite := http.SameSiteLaxMode
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("COOKIE_SAMESITE"))) {
+	case "strict":
+		cookieSameSite = http.SameSiteStrictMode
+	case "none":
+		cookieSameSite = http.SameSiteNoneMode
+	}
+	cookieCfg := auth.NewCookieConfig(cookieSecure, cookieSameSite)
 
 	db, err := database.NewPostgres(context.Background(), dsn, isDev)
 	if err != nil {
@@ -141,11 +167,12 @@ func run() error {
 	})
 
 	q := query.Use(db)
-	tokenMgr := auth.NewTokenManager(jwtSecret, jwtExpireHours)
-	authSvc := auth.NewService(q, tokenMgr)
+	tokenMgr := auth.NewTokenManager(jwtSecret, time.Duration(accessExpireMinutes)*time.Minute)
+	refreshStore := auth.NewRefreshStore(q, time.Duration(refreshExpireHours)*time.Hour)
+	authSvc := auth.NewService(q, tokenMgr, refreshStore)
 
 	authAPI := huma.NewGroup(api, "/api/v1/auth")
-	auth.RegisterPublicRoutes(authAPI, authSvc)
+	auth.RegisterPublicRoutes(authAPI, authSvc, cookieCfg)
 
 	jobpostingSvc := jobposting.NewService(q)
 	publicAPI := huma.NewGroup(api, "/api/v1/public")
@@ -162,10 +189,10 @@ func run() error {
 		return fmt.Errorf("init local storage: %w", err)
 	}
 
-	applicantSvc := applicant.NewService(q, tokenMgr, fileStore)
+	applicantSvc := applicant.NewService(q, tokenMgr, refreshStore, fileStore)
 
 	portalAuthAPI := huma.NewGroup(api, "/api/v1/portal/auth")
-	applicant.RegisterPublicRoutes(portalAuthAPI, publicAPI, applicantSvc)
+	applicant.RegisterPublicRoutes(portalAuthAPI, publicAPI, applicantSvc, cookieCfg)
 
 	portalAPI := huma.NewGroup(api, "/api/v1/portal")
 	portalAPI.UseMiddleware(auth.RequiredApplicantAuth(api, tokenMgr))

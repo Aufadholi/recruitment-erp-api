@@ -2,6 +2,7 @@ package applicant
 
 import (
 	"mime/multipart"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -44,8 +45,17 @@ type AuthOutputBody struct {
 	Applicant   ApplicantSummary `json:"applicant"`
 }
 
+type PortalRefreshInput struct {
+	RefreshToken string `cookie:"portal_refresh_token" doc:"HttpOnly refresh token cookie"`
+}
+
 type AuthOutput struct {
-	Body AuthOutputBody
+	SetCookie http.Cookie `header:"Set-Cookie"`
+	Body      AuthOutputBody
+}
+
+type PortalLogoutOutput struct {
+	SetCookie http.Cookie `header:"Set-Cookie"`
 }
 
 // --- Profil Lengkap Pelamar ---

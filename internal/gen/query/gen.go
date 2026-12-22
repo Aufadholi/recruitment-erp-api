@@ -31,6 +31,7 @@ var (
 	JobPosting            *jobPosting
 	JobPostingSkill       *jobPostingSkill
 	Permission            *permission
+	RefreshToken          *refreshToken
 	Role                  *role
 	RolePermission        *rolePermission
 	Skill                 *skill
@@ -53,6 +54,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	JobPosting = &Q.JobPosting
 	JobPostingSkill = &Q.JobPostingSkill
 	Permission = &Q.Permission
+	RefreshToken = &Q.RefreshToken
 	Role = &Q.Role
 	RolePermission = &Q.RolePermission
 	Skill = &Q.Skill
@@ -76,6 +78,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		JobPosting:            newJobPosting(db, opts...),
 		JobPostingSkill:       newJobPostingSkill(db, opts...),
 		Permission:            newPermission(db, opts...),
+		RefreshToken:          newRefreshToken(db, opts...),
 		Role:                  newRole(db, opts...),
 		RolePermission:        newRolePermission(db, opts...),
 		Skill:                 newSkill(db, opts...),
@@ -100,6 +103,7 @@ type Query struct {
 	JobPosting            jobPosting
 	JobPostingSkill       jobPostingSkill
 	Permission            permission
+	RefreshToken          refreshToken
 	Role                  role
 	RolePermission        rolePermission
 	Skill                 skill
@@ -127,6 +131,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		JobPosting:            q.JobPosting.clone(db),
 		JobPostingSkill:       q.JobPostingSkill.clone(db),
 		Permission:            q.Permission.clone(db),
+		RefreshToken:          q.RefreshToken.clone(db),
 		Role:                  q.Role.clone(db),
 		RolePermission:        q.RolePermission.clone(db),
 		Skill:                 q.Skill.clone(db),
@@ -159,6 +164,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		JobPosting:            q.JobPosting.replaceDB(db),
 		JobPostingSkill:       q.JobPostingSkill.replaceDB(db),
 		Permission:            q.Permission.replaceDB(db),
+		RefreshToken:          q.RefreshToken.replaceDB(db),
 		Role:                  q.Role.replaceDB(db),
 		RolePermission:        q.RolePermission.replaceDB(db),
 		Skill:                 q.Skill.replaceDB(db),
@@ -181,6 +187,7 @@ type queryCtx struct {
 	JobPosting            IJobPostingDo
 	JobPostingSkill       IJobPostingSkillDo
 	Permission            IPermissionDo
+	RefreshToken          IRefreshTokenDo
 	Role                  IRoleDo
 	RolePermission        IRolePermissionDo
 	Skill                 ISkillDo
@@ -203,6 +210,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		JobPosting:            q.JobPosting.WithContext(ctx),
 		JobPostingSkill:       q.JobPostingSkill.WithContext(ctx),
 		Permission:            q.Permission.WithContext(ctx),
+		RefreshToken:          q.RefreshToken.WithContext(ctx),
 		Role:                  q.Role.WithContext(ctx),
 		RolePermission:        q.RolePermission.WithContext(ctx),
 		Skill:                 q.Skill.WithContext(ctx),

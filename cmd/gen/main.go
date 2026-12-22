@@ -65,6 +65,7 @@ func main() {
 		"applicant_educations",
 		"applications",
 		"application_status_logs",
+		"refresh_tokens",
 	}
 
 	models := make([]any, 0, len(tables))

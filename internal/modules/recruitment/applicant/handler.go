@@ -15,7 +15,7 @@ import (
 
 const maxUploadBodyBytes = 1 << 20 // 1 MB wrapper multipart (konten file dibatasi ketat 500 KB)
 
-func RegisterPublicRoutes(portalAuthAPI huma.API, publicAPI huma.API, svc *Service) {
+func RegisterPublicRoutes(portalAuthAPI huma.API, publicAPI huma.API, svc *Service, cookieCfg auth.CookieConfig) {
 	authTags := []string{"Portal - Auth"}
 
 	huma.Register(portalAuthAPI, huma.Operation{
@@ -30,7 +30,15 @@ func RegisterPublicRoutes(portalAuthAPI huma.API, publicAPI huma.API, svc *Servi
 		if err != nil {
 			return nil, mapApplicantError(err)
 		}
-		return &AuthOutput{Body: res}, nil
+		return &AuthOutput{
+			SetCookie: cookieCfg.BuildRefreshCookie(
+				auth.PortalRefreshCookieName,
+				auth.PortalRefreshCookiePath,
+				res.RefreshToken,
+				res.RefreshTTL,
+			),
+			Body: res.Body,
+		}, nil
 	})
 
 	huma.Register(portalAuthAPI, huma.Operation{
@@ -44,7 +52,53 @@ func RegisterPublicRoutes(portalAuthAPI huma.API, publicAPI huma.API, svc *Servi
 		if err != nil {
 			return nil, mapApplicantError(err)
 		}
-		return &AuthOutput{Body: res}, nil
+		return &AuthOutput{
+			SetCookie: cookieCfg.BuildRefreshCookie(
+				auth.PortalRefreshCookieName,
+				auth.PortalRefreshCookiePath,
+				res.RefreshToken,
+				res.RefreshTTL,
+			),
+			Body: res.Body,
+		}, nil
+	})
+
+	huma.Register(portalAuthAPI, huma.Operation{
+		OperationID: "portal-refresh",
+		Method:      http.MethodPost,
+		Path:        "/refresh",
+		Summary:     "Rotate applicant refresh token cookie and issue new access token",
+		Tags:        authTags,
+	}, func(ctx context.Context, in *PortalRefreshInput) (*AuthOutput, error) {
+		res, err := svc.Refresh(ctx, in.RefreshToken)
+		if err != nil {
+			return nil, mapApplicantError(err)
+		}
+		return &AuthOutput{
+			SetCookie: cookieCfg.BuildRefreshCookie(
+				auth.PortalRefreshCookieName,
+				auth.PortalRefreshCookiePath,
+				res.RefreshToken,
+				res.RefreshTTL,
+			),
+			Body: res.Body,
+		}, nil
+	})
+
+	huma.Register(portalAuthAPI, huma.Operation{
+		OperationID:   "portal-logout",
+		Method:        http.MethodPost,
+		Path:          "/logout",
+		Summary:       "Revoke applicant refresh token and clear auth cookie",
+		DefaultStatus: http.StatusNoContent,
+		Tags:          authTags,
+	}, func(ctx context.Context, in *PortalRefreshInput) (*PortalLogoutOutput, error) {
+		if err := svc.Logout(ctx, in.RefreshToken); err != nil {
+			return nil, mapApplicantError(err)
+		}
+		return &PortalLogoutOutput{
+			SetCookie: cookieCfg.ClearRefreshCookie(auth.PortalRefreshCookieName, auth.PortalRefreshCookiePath),
+		}, nil
 	})
 
 	huma.Register(publicAPI, huma.Operation{
@@ -187,7 +241,9 @@ func mapApplicantError(err error) error {
 	switch {
 	case errors.Is(err, ErrEmailRegistered):
 		return huma.Error409Conflict(err.Error())
-	case errors.Is(err, ErrInvalidCredentials):
+	case errors.Is(err, ErrInvalidCredentials),
+		errors.Is(err, auth.ErrInvalidRefreshToken),
+		errors.Is(err, auth.ErrRefreshTokenReused):
 		return huma.Error401Unauthorized(err.Error())
 	case errors.Is(err, ErrAccountInactive):
 		return huma.Error403Forbidden(err.Error())

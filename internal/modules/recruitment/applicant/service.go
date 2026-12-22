@@ -29,21 +29,29 @@ var (
 	ErrValidation         = errors.New("validasi data profil gagal")
 )
 
-type Service struct {
-	q        *query.Query
-	tokenMgr *auth.TokenManager
-	store    storage.Provider
+type AuthResult struct {
+	Body         AuthOutputBody
+	RefreshToken string
+	RefreshTTL   time.Duration
 }
 
-func NewService(q *query.Query, tokenMgr *auth.TokenManager, store storage.Provider) *Service {
+type Service struct {
+	q            *query.Query
+	tokenMgr     *auth.TokenManager
+	refreshStore *auth.RefreshStore
+	store        storage.Provider
+}
+
+func NewService(q *query.Query, tokenMgr *auth.TokenManager, refreshStore *auth.RefreshStore, store storage.Provider) *Service {
 	return &Service{
-		q:        q,
-		tokenMgr: tokenMgr,
-		store:    store,
+		q:            q,
+		tokenMgr:     tokenMgr,
+		refreshStore: refreshStore,
+		store:        store,
 	}
 }
 
-func (s *Service) Register(ctx context.Context, in *RegisterInput) (AuthOutputBody, error) {
+func (s *Service) Register(ctx context.Context, in *RegisterInput) (AuthResult, error) {
 	email := normalizeEmail(in.Body.Email)
 	fullName := strings.TrimSpace(in.Body.FullName)
 	phone := strings.TrimSpace(in.Body.Phone)
@@ -51,20 +59,20 @@ func (s *Service) Register(ctx context.Context, in *RegisterInput) (AuthOutputBo
 	a := s.q.Applicant
 	existingCount, err := a.WithContext(ctx).Where(a.Email.Eq(email)).Count()
 	if err != nil {
-		return AuthOutputBody{}, fmt.Errorf("check existing applicant email: %w", err)
+		return AuthResult{}, fmt.Errorf("check existing applicant email: %w", err)
 	}
 	if existingCount > 0 {
-		return AuthOutputBody{}, ErrEmailRegistered
+		return AuthResult{}, ErrEmailRegistered
 	}
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(in.Body.Password), bcrypt.DefaultCost)
 	if err != nil {
-		return AuthOutputBody{}, fmt.Errorf("hash password: %w", err)
+		return AuthResult{}, fmt.Errorf("hash password: %w", err)
 	}
 
 	id, err := uuid.NewV7()
 	if err != nil {
-		return AuthOutputBody{}, fmt.Errorf("generate applicant uuid: %w", err)
+		return AuthResult{}, fmt.Errorf("generate applicant uuid: %w", err)
 	}
 
 	entity := &model.Applicant{
@@ -79,35 +87,72 @@ func (s *Service) Register(ctx context.Context, in *RegisterInput) (AuthOutputBo
 
 	if err := a.WithContext(ctx).Create(entity); err != nil {
 		if shared.IsUniqueViolation(err) {
-			return AuthOutputBody{}, ErrEmailRegistered
+			return AuthResult{}, ErrEmailRegistered
 		}
-		return AuthOutputBody{}, fmt.Errorf("create applicant: %w", err)
+		return AuthResult{}, fmt.Errorf("create applicant: %w", err)
 	}
 
-	return s.issueAuthResponse(entity)
+	return s.issueNewSession(ctx, entity)
 }
 
-func (s *Service) Login(ctx context.Context, in *LoginInput) (AuthOutputBody, error) {
+func (s *Service) Login(ctx context.Context, in *LoginInput) (AuthResult, error) {
 	email := normalizeEmail(in.Body.Email)
 
 	a := s.q.Applicant
 	entity, err := a.WithContext(ctx).Where(a.Email.Eq(email)).First()
 	if err != nil {
 		if shared.IsNotFound(err) {
-			return AuthOutputBody{}, ErrInvalidCredentials
+			return AuthResult{}, ErrInvalidCredentials
 		}
-		return AuthOutputBody{}, fmt.Errorf("find applicant by email: %w", err)
+		return AuthResult{}, fmt.Errorf("find applicant by email: %w", err)
 	}
 
 	if !entity.IsActive {
-		return AuthOutputBody{}, ErrAccountInactive
+		return AuthResult{}, ErrAccountInactive
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(entity.PasswordHash), []byte(in.Body.Password)); err != nil {
-		return AuthOutputBody{}, ErrInvalidCredentials
+		return AuthResult{}, ErrInvalidCredentials
 	}
 
-	return s.issueAuthResponse(entity)
+	return s.issueNewSession(ctx, entity)
+}
+
+func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthResult, error) {
+	subjectID, newRefreshToken, _, err := s.refreshStore.Rotate(ctx, auth.ActorApplicant, rawRefreshToken)
+	if err != nil {
+		return AuthResult{}, err
+	}
+
+	a := s.q.Applicant
+	entity, err := a.WithContext(ctx).Where(a.ID.Eq(subjectID)).First()
+	if err != nil {
+		if shared.IsNotFound(err) {
+			_ = s.refreshStore.RevokeAllForSubject(ctx, auth.ActorApplicant, subjectID)
+			return AuthResult{}, auth.ErrInvalidRefreshToken
+		}
+		return AuthResult{}, fmt.Errorf("find applicant for refresh: %w", err)
+	}
+
+	if !entity.IsActive {
+		_ = s.refreshStore.RevokeAllForSubject(ctx, auth.ActorApplicant, subjectID)
+		return AuthResult{}, ErrAccountInactive
+	}
+
+	body, err := s.buildAuthBody(entity)
+	if err != nil {
+		return AuthResult{}, err
+	}
+
+	return AuthResult{
+		Body:         body,
+		RefreshToken: newRefreshToken,
+		RefreshTTL:   s.refreshStore.TTL(),
+	}, nil
+}
+
+func (s *Service) Logout(ctx context.Context, rawRefreshToken string) error {
+	return s.refreshStore.Revoke(ctx, auth.ActorApplicant, rawRefreshToken)
 }
 
 func (s *Service) GetProfile(ctx context.Context, applicantID uuid.UUID) (ApplicantProfile, error) {
@@ -513,7 +558,25 @@ func (s *Service) ListActiveEmploymentTypes(ctx context.Context) ([]EmploymentTy
 
 // --- Helpers ---
 
-func (s *Service) issueAuthResponse(entity *model.Applicant) (AuthOutputBody, error) {
+func (s *Service) issueNewSession(ctx context.Context, entity *model.Applicant) (AuthResult, error) {
+	body, err := s.buildAuthBody(entity)
+	if err != nil {
+		return AuthResult{}, err
+	}
+
+	refreshToken, _, err := s.refreshStore.Issue(ctx, auth.ActorApplicant, entity.ID)
+	if err != nil {
+		return AuthResult{}, err
+	}
+
+	return AuthResult{
+		Body:         body,
+		RefreshToken: refreshToken,
+		RefreshTTL:   s.refreshStore.TTL(),
+	}, nil
+}
+
+func (s *Service) buildAuthBody(entity *model.Applicant) (AuthOutputBody, error) {
 	token, expiresAt, err := s.tokenMgr.GenerateApplicant(entity.ID)
 	if err != nil {
 		return AuthOutputBody{}, fmt.Errorf("generate applicant token: %w", err)

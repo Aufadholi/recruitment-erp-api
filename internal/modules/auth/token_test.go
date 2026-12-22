@@ -10,7 +10,7 @@ import (
 )
 
 func TestTokenManager_GenerateAndParse(t *testing.T) {
-	tm := NewTokenManager("super-secret-test-key-32-chars!!", 2)
+	tm := NewTokenManager("super-secret-test-key-32-chars!!", 15*time.Minute)
 	userID, err := uuid.NewV7()
 	if err != nil {
 		t.Fatalf("failed to generate uuid: %v", err)
@@ -45,8 +45,8 @@ func TestTokenManager_GenerateAndParse(t *testing.T) {
 }
 
 func TestTokenManager_InvalidCases(t *testing.T) {
-	tm := NewTokenManager("secret-a", 1)
-	otherTM := NewTokenManager("secret-b", 1)
+	tm := NewTokenManager("secret-a", time.Hour)
+	otherTM := NewTokenManager("secret-b", time.Hour)
 	expiredTM := &TokenManager{
 		secret:         []byte("secret-a"),
 		expireDuration: -1 * time.Minute,

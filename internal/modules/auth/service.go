@@ -19,18 +19,25 @@ var (
 )
 
 type LoginResult struct {
-	AccessToken string
-	ExpiresAt   time.Time
-	User        UserProfile
+	AccessToken  string
+	ExpiresAt    time.Time
+	RefreshToken string
+	RefreshTTL   time.Duration
+	User         UserProfile
 }
 
 type Service struct {
-	q  *query.Query
-	tm *TokenManager
+	q            *query.Query
+	tm           *TokenManager
+	refreshStore *RefreshStore
 }
 
-func NewService(q *query.Query, tm *TokenManager) *Service {
-	return &Service{q: q, tm: tm}
+func NewService(q *query.Query, tm *TokenManager, refreshStore *RefreshStore) *Service {
+	return &Service{
+		q:            q,
+		tm:           tm,
+		refreshStore: refreshStore,
+	}
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (LoginResult, error) {
@@ -63,15 +70,66 @@ func (s *Service) Login(ctx context.Context, email, password string) (LoginResul
 		return LoginResult{}, err
 	}
 
+	refreshToken, _, err := s.refreshStore.Issue(ctx, ActorAdmin, user.ID)
+	if err != nil {
+		return LoginResult{}, err
+	}
+
 	_, _ = u.WithContext(ctx).
 		Where(u.ID.Eq(user.ID)).
 		UpdateSimple(u.LastLoginAt.Value(time.Now()))
 
 	return LoginResult{
-		AccessToken: token,
-		ExpiresAt:   expiresAt,
-		User:        profile,
+		AccessToken:  token,
+		ExpiresAt:    expiresAt,
+		RefreshToken: refreshToken,
+		RefreshTTL:   s.refreshStore.TTL(),
+		User:         profile,
 	}, nil
+}
+
+func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (LoginResult, error) {
+	subjectID, newRefreshToken, _, err := s.refreshStore.Rotate(ctx, ActorAdmin, rawRefreshToken)
+	if err != nil {
+		return LoginResult{}, err
+	}
+
+	u := s.q.User
+	user, err := u.WithContext(ctx).Where(u.ID.Eq(subjectID)).First()
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			_ = s.refreshStore.RevokeAllForSubject(ctx, ActorAdmin, subjectID)
+			return LoginResult{}, ErrInvalidRefreshToken
+		}
+		return LoginResult{}, err
+	}
+
+	if !user.IsActive {
+		_ = s.refreshStore.RevokeAllForSubject(ctx, ActorAdmin, subjectID)
+		return LoginResult{}, ErrUserInactive
+	}
+
+	profile, err := s.buildProfile(ctx, user.ID, user.RoleID, user.FullName, user.Email)
+	if err != nil {
+		return LoginResult{}, err
+	}
+
+	token, expiresAt, err := s.tm.Generate(profile.ID, profile.RoleCode, profile.Permissions)
+	if err != nil {
+		return LoginResult{}, err
+	}
+
+	return LoginResult{
+		AccessToken:  token,
+		ExpiresAt:    expiresAt,
+		RefreshToken: newRefreshToken,
+		RefreshTTL:   s.refreshStore.TTL(),
+		User:         profile,
+	}, nil
+}
+
+func (s *Service) Logout(ctx context.Context, rawRefreshToken string) error {
+	return s.refreshStore.Revoke(ctx, ActorAdmin, rawRefreshToken)
 }
 
 func (s *Service) Me(ctx context.Context, userID uuid.UUID) (UserProfile, error) {
